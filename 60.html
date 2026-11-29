@@ -1,0 +1,1269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CARLOS4QUALITY // 120 FPS High-Bitrate Remuxer</title>
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@700;800;900&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --bg-core: #050609;
+      --card-surface: rgba(12, 13, 20, 0.82);
+      --card-border: rgba(255, 46, 99, 0.22);
+      --crimson-laser: #ff2e63;
+      --solar-amber: #ff9900;
+      --electric-green: #00ff87;
+      --text-main: #fcfcfd;
+      --text-muted: #8b92a5;
+      --mono-font: 'Space Mono', monospace;
+      --display-font: 'Syne', sans-serif;
+      --body-font: 'Outfit', sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: var(--body-font);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      background-color: var(--bg-core);
+      background-image: 
+        radial-gradient(ellipse 70% 45% at 50% -10%, rgba(255, 46, 99, 0.22), transparent 70%),
+        radial-gradient(circle at 12% 85%, rgba(132, 94, 194, 0.18), transparent 45%),
+        radial-gradient(circle at 88% 90%, rgba(255, 153, 0, 0.15), transparent 40%);
+      background-attachment: fixed;
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 40px 16px;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-size: 32px 32px;
+      background-image: 
+        linear-gradient(to right, rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .main-wrapper {
+      position: relative;
+      z-index: 1;
+      max-width: 780px;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 30px;
+    }
+
+    .app-card {
+      position: relative;
+      background: var(--card-surface);
+      backdrop-filter: blur(30px);
+      -webkit-backdrop-filter: blur(30px);
+      border: 1px solid var(--card-border);
+      border-radius: 26px;
+      padding: 42px 34px;
+      width: 100%;
+      box-shadow: 
+        0 35px 90px rgba(0, 0, 0, 0.95),
+        0 0 45px rgba(255, 46, 99, 0.12),
+        inset 0 1px 0 rgba(255, 255, 255, 0.15);
+    }
+
+    .app-card::before, .app-card::after {
+      content: "";
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      pointer-events: none;
+      opacity: 0.8;
+    }
+    .app-card::before {
+      top: 14px; left: 14px;
+      border-top: 2px solid var(--solar-amber);
+      border-left: 2px solid var(--solar-amber);
+    }
+    .app-card::after {
+      bottom: 14px; right: 14px;
+      border-bottom: 2px solid var(--solar-amber);
+      border-right: 2px solid var(--solar-amber);
+    }
+
+    /* Telemetry Header */
+    .telemetry-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding-bottom: 20px;
+      margin-bottom: 28px;
+      border-bottom: 1px dashed rgba(255, 255, 255, 0.09);
+    }
+
+    .tech-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      background: rgba(0, 255, 135, 0.08);
+      border: 1px solid rgba(0, 255, 135, 0.3);
+      border-radius: 8px;
+      font-family: var(--mono-font);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--electric-green);
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+    }
+
+    .status-beacon {
+      width: 7px;
+      height: 7px;
+      background: var(--electric-green);
+      border-radius: 50%;
+      box-shadow: 0 0 10px var(--electric-green);
+      animation: pulse 1.6s infinite ease-in-out;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.3; transform: scale(0.85); }
+    }
+
+    .github-top-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-family: var(--mono-font);
+      font-size: 11px;
+      font-weight: 700;
+      color: #fff;
+      text-decoration: none;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 5px 12px;
+      border-radius: 8px;
+      letter-spacing: 0.5px;
+      transition: all 0.2s ease;
+    }
+
+    .github-top-link:hover {
+      border-color: var(--solar-amber);
+      background: rgba(255, 153, 0, 0.12);
+      color: var(--solar-amber);
+      transform: translateY(-1px);
+    }
+
+    /* Logo & Headings */
+    .hero-branding {
+      text-align: center;
+      margin-bottom: 30px;
+    }
+
+    .logo-pedestal {
+      position: relative;
+      width: 104px;
+      height: 104px;
+      margin: 0 auto 18px;
+    }
+
+    .pedestal-glow {
+      position: absolute;
+      inset: -6px;
+      border-radius: 50%;
+      background: conic-gradient(from 180deg at 50% 50%, var(--crimson-laser), #845ec2, var(--solar-amber), var(--crimson-laser));
+      filter: blur(14px);
+      opacity: 0.75;
+      animation: rotateRing 8s linear infinite;
+    }
+
+    @keyframes rotateRing {
+      100% { transform: rotate(360deg); }
+    }
+
+    .logo-housing {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      overflow: hidden;
+      border: 2px solid rgba(255, 255, 255, 0.9);
+      background: #08090d;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.9);
+    }
+
+    .logo-housing img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    h1 {
+      font-family: var(--display-font);
+      font-size: 34px;
+      font-weight: 900;
+      letter-spacing: -1px;
+      background: linear-gradient(135deg, #ffffff 30%, #e2e8f0 70%, var(--solar-amber) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 6px;
+      text-transform: uppercase;
+    }
+
+    p.hero-caption {
+      color: var(--text-muted);
+      font-size: 14px;
+      max-width: 520px;
+      margin: 0 auto;
+      line-height: 1.5;
+      font-weight: 500;
+    }
+
+    /* Dropzone */
+    .dropzone {
+      display: block;
+      border: 2px dashed rgba(255, 46, 99, 0.35);
+      border-radius: 18px;
+      padding: 34px 20px;
+      text-align: center;
+      background: rgba(18, 19, 28, 0.55);
+      cursor: pointer;
+      transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+      margin-bottom: 22px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .dropzone:hover {
+      border-color: var(--crimson-laser);
+      background: rgba(28, 29, 44, 0.85);
+      transform: translateY(-2px);
+      box-shadow: 0 12px 35px rgba(255, 46, 99, 0.18);
+    }
+
+    .dropzone-holo-icon {
+      width: 52px;
+      height: 52px;
+      margin: 0 auto 12px;
+      border-radius: 14px;
+      background: rgba(255, 46, 99, 0.08);
+      border: 1px solid rgba(255, 46, 99, 0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--crimson-laser);
+      transition: transform 0.2s;
+    }
+
+    .dropzone:hover .dropzone-holo-icon {
+      transform: scale(1.1);
+    }
+
+    .file-headline {
+      font-family: var(--display-font);
+      font-size: 15px;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .file-tagline {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    #file-chip {
+      display: none;
+      margin-top: 14px;
+      padding: 7px 16px;
+      background: rgba(255, 46, 99, 0.12);
+      border: 1px solid rgba(255, 46, 99, 0.35);
+      border-radius: 10px;
+      font-family: var(--mono-font);
+      font-size: 12px;
+      color: #fff;
+      max-width: 90%;
+      margin-left: auto;
+      margin-right: auto;
+      word-break: break-all;
+    }
+
+    /* Active Method Banner */
+    .method-status-card {
+      background: rgba(18, 19, 28, 0.65);
+      border: 1px solid rgba(0, 255, 135, 0.25);
+      border-radius: 14px;
+      padding: 15px 18px;
+      margin-bottom: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .method-badge-new {
+      font-family: var(--mono-font);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(0, 255, 135, 0.12);
+      color: var(--electric-green);
+      border: 1px solid rgba(0, 255, 135, 0.3);
+      letter-spacing: 0.5px;
+    }
+
+    /* Toggle Panel */
+    .toggle-panel {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(18, 19, 28, 0.5);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 16px 20px;
+      border-radius: 14px;
+      margin-bottom: 24px;
+    }
+
+    .panel-headline { font-size: 14px; font-weight: 700; color: #fff; }
+    .panel-sub { font-size: 11px; color: var(--text-muted); margin-top: 3px; }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 46px;
+      height: 25px;
+      flex-shrink: 0;
+    }
+
+    .switch input { opacity: 0; width: 0; height: 0; }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background-color: #1a1c26;
+      transition: 0.25s;
+      border-radius: 34px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 17px;
+      width: 17px;
+      left: 3px;
+      bottom: 3px;
+      background-color: #fff;
+      transition: 0.25s;
+      border-radius: 50%;
+    }
+
+    input:checked + .slider {
+      background-color: var(--solar-amber);
+      border-color: var(--solar-amber);
+    }
+
+    input:checked + .slider:before {
+      transform: translateX(21px);
+      background-color: #07070a;
+    }
+
+    .progress-track {
+      display: none;
+      height: 7px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 100px;
+      overflow: hidden;
+      margin-bottom: 18px;
+    }
+
+    .progress-bar {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, var(--crimson-laser), var(--solar-amber));
+      box-shadow: 0 0 12px var(--crimson-laser);
+      transition: width 0.2s ease;
+    }
+
+    .action-row {
+      display: flex;
+      gap: 10px;
+    }
+
+    .btn-exec {
+      flex: 1;
+      padding: 18px 24px;
+      background: linear-gradient(135deg, var(--crimson-laser) 0%, #ff5200 60%, var(--solar-amber) 100%);
+      color: #fff;
+      border: none;
+      border-radius: 14px;
+      font-family: var(--display-font);
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.8px;
+      cursor: pointer;
+      transition: all 0.25s ease;
+      box-shadow: 0 8px 30px rgba(255, 46, 99, 0.35);
+      text-transform: uppercase;
+    }
+
+    .btn-exec:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 40px rgba(255, 153, 0, 0.45);
+    }
+
+    .btn-exec:disabled {
+      opacity: 0.3;
+      cursor: not-allowed;
+      box-shadow: none;
+      transform: none;
+    }
+
+    .btn-cancel {
+      display: none;
+      padding: 18px 20px;
+      background: rgba(255, 46, 99, 0.14);
+      border: 1px solid rgba(255, 46, 99, 0.4);
+      border-radius: 14px;
+      color: var(--crimson-laser);
+      font-family: var(--display-font);
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      text-transform: uppercase;
+    }
+
+    .btn-download {
+      display: none;
+      text-align: center;
+      text-decoration: none;
+      margin-top: 16px;
+      padding: 18px 24px;
+      background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+      color: #fff;
+      border-radius: 14px;
+      font-family: var(--display-font);
+      font-weight: 800;
+      font-size: 15px;
+      letter-spacing: 0.5px;
+      box-shadow: 0 8px 30px rgba(37, 99, 235, 0.4);
+      transition: all 0.25s ease;
+      text-transform: uppercase;
+    }
+
+    .btn-download:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 35px rgba(37, 99, 235, 0.55);
+    }
+
+    #status-msg {
+      text-align: center;
+      font-family: var(--mono-font);
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 14px;
+      min-height: 18px;
+    }
+
+    /* Comparison Slider Section */
+    .slider-header-text {
+      text-align: center;
+      margin-bottom: 22px;
+    }
+
+    .slider-header-text h3 {
+      font-family: var(--display-font);
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.4px;
+      background: linear-gradient(135deg, #ffffff 40%, var(--solar-amber) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 6px;
+      text-transform: uppercase;
+    }
+
+    .slider-header-text p {
+      font-size: 13px;
+      color: var(--text-muted);
+      max-width: 520px;
+      margin: 0 auto;
+      line-height: 1.45;
+    }
+
+    .comparison-viewport {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: 18px;
+      overflow: hidden;
+      background: #000;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.8);
+      cursor: ew-resize;
+      user-select: none;
+    }
+
+    .media-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    .media-layer video {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      pointer-events: none;
+    }
+
+    .layer-before {
+      width: 50%;
+      border-right: 1px solid rgba(255, 255, 255, 0.5);
+      z-index: 2;
+    }
+
+    .layer-after {
+      z-index: 1;
+    }
+
+    .hud-tag {
+      position: absolute;
+      top: 14px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .tag-before {
+      left: 14px;
+      background: rgba(15, 17, 26, 0.85);
+      border: 1px solid rgba(255, 46, 99, 0.4);
+    }
+
+    .tag-after {
+      right: 14px;
+      background: rgba(15, 17, 26, 0.85);
+      border: 1px solid rgba(0, 255, 135, 0.4);
+    }
+
+    .tag-title {
+      font-family: var(--display-font);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      color: #fff;
+    }
+
+    .tag-meta {
+      font-family: var(--mono-font);
+      font-size: 9px;
+      color: #94a3b8;
+      margin-top: 2px;
+    }
+
+    .slider-divider {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 40px;
+      margin-left: -20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+      cursor: ew-resize;
+    }
+
+    .divider-line {
+      flex: 1;
+      width: 2px;
+      background: linear-gradient(180deg, transparent, var(--solar-amber), transparent);
+      box-shadow: 0 0 10px var(--solar-amber);
+    }
+
+    .divider-orb {
+      width: 36px;
+      height: 36px;
+      background: #0e111a;
+      border: 2px solid var(--solar-amber);
+      border-radius: 50%;
+      color: var(--solar-amber);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 18px rgba(255, 153, 0, 0.6);
+      transition: transform 0.15s ease;
+    }
+
+    .comparison-viewport:hover .divider-orb {
+      transform: scale(1.12);
+    }
+
+    .slider-specs-footer {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-top: 20px;
+      padding-top: 18px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .spec-col {
+      background: rgba(18, 20, 30, 0.5);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 12px;
+      padding: 10px 14px;
+      text-align: center;
+    }
+
+    .spec-label {
+      display: block;
+      font-family: var(--mono-font);
+      font-size: 9px;
+      color: #8b92a5;
+      margin-bottom: 4px;
+      letter-spacing: 0.5px;
+    }
+
+    .spec-val-danger { font-size: 12px; font-weight: 800; color: var(--crimson-laser); }
+    .spec-val-success { font-size: 12px; font-weight: 800; color: var(--electric-green); }
+    .spec-val-accent { font-size: 12px; font-weight: 800; color: var(--solar-amber); }
+
+    /* GitHub Developer Card */
+    .dev-card {
+      padding: 28px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .dev-profile-left {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .github-icon-box {
+      width: 56px;
+      height: 56px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      flex-shrink: 0;
+      box-shadow: 0 8px 25px rgba(0, 0, 0, 0.6);
+      overflow: hidden;
+    }
+
+    .github-icon-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .dev-tag {
+      font-family: var(--mono-font);
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--solar-amber);
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      margin-bottom: 3px;
+    }
+
+    .dev-name {
+      font-family: var(--display-font);
+      font-size: 19px;
+      font-weight: 800;
+      color: #fff;
+      letter-spacing: -0.3px;
+    }
+
+    .dev-meta-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 5px;
+      font-family: var(--mono-font);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .dev-stat-pill {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 2px 8px;
+      border-radius: 6px;
+      color: #cbd5e1;
+    }
+
+    .btn-github {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 13px 22px;
+      background: #161b22;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 12px;
+      color: #fff;
+      text-decoration: none;
+      font-family: var(--display-font);
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      transition: all 0.22s ease;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+    }
+
+    .btn-github:hover {
+      background: #21262d;
+      border-color: var(--solar-amber);
+      color: var(--solar-amber);
+      transform: translateY(-2px);
+      box-shadow: 0 10px 28px rgba(255, 153, 0, 0.2);
+    }
+
+    /* Freemium Gate Overlay */
+    .paywall-panel {
+      display: none;
+      text-align: center;
+      padding: 38px 22px;
+      background: rgba(18, 19, 28, 0.98);
+      border: 1px solid var(--solar-amber);
+      border-radius: 20px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.9);
+    }
+
+    .paywall-badge {
+      font-size: 38px;
+      margin-bottom: 12px;
+      display: inline-block;
+    }
+
+    .paywall-panel h3 {
+      font-family: var(--display-font);
+      font-size: 22px;
+      font-weight: 800;
+      color: #fff;
+      margin-bottom: 8px;
+      text-transform: uppercase;
+    }
+
+    .paywall-panel p {
+      color: var(--text-muted);
+      font-size: 14px;
+      max-width: 440px;
+      margin: 0 auto 20px;
+      line-height: 1.5;
+    }
+
+    .paywall-panel a.tg-btn {
+      display: inline-block;
+      padding: 16px 32px;
+      background: linear-gradient(135deg, #229ED9 0%, #1683b5 100%);
+      color: #fff;
+      border-radius: 12px;
+      font-family: var(--display-font);
+      font-weight: 800;
+      font-size: 13px;
+      letter-spacing: 0.5px;
+      text-decoration: none;
+      box-shadow: 0 8px 25px rgba(34, 158, 217, 0.4);
+      transition: transform 0.2s ease;
+      text-transform: uppercase;
+    }
+
+    .credits-row {
+      text-align: center;
+      margin-top: 15px;
+      font-family: var(--mono-font);
+      font-size: 11px;
+      color: #4b5263;
+    }
+
+    .credits-row a {
+      color: var(--solar-amber);
+      text-decoration: none;
+      font-weight: 700;
+    }
+
+    @media (max-width: 600px) {
+      .app-card { padding: 28px 18px; }
+      h1 { font-size: 26px; }
+      .slider-specs-footer { grid-template-columns: 1fr; }
+      .hud-tag { padding: 4px 8px; }
+      .tag-meta { display: none; }
+      .dev-card { flex-direction: column; align-items: flex-start; }
+      .btn-github { width: 100%; justify-content: center; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="main-wrapper">
+    
+    <!-- CARD 1: THE PATCHER TOOL -->
+    <div class="app-card">
+      <div class="telemetry-header">
+        <div class="tech-pill">
+          <span class="status-beacon"></span>
+          <span>SL/SR ENGINE V3 ONLINE</span>
+        </div>
+        <a href="https://github.com/CARLOSLEVRAI" target="_blank" rel="noopener noreferrer" class="github-top-link" id="gh-top-link">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/>
+          </svg>
+          <span id="gh-top-handle">@CARLOSLEVRAI</span>
+        </a>
+      </div>
+
+      <div class="hero-branding">
+        <div class="logo-pedestal">
+          <div class="pedestal-glow"></div>
+          <div class="logo-housing">
+            <img src="logo.png" alt="CARLOS4QUALITY Logo">
+          </div>
+        </div>
+        <h1>CARLOS4QUALITY</h1>
+        <p class="hero-caption">On-device container remuxer. Locks true 60 & 120 FPS playback with SL/SR Audio ID & Story compatibility.</p>
+      </div>
+
+      <div id="patcher-ui">
+        <input type="file" id="video-input" accept="video/mp4,video/*" style="position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none;">
+        
+        <label for="video-input" class="dropzone" id="drop-zone">
+          <div class="dropzone-holo-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+          </div>
+          <p class="file-headline">SELECT RAW GAMEPLAY CONTAINER</p>
+          <p class="file-tagline">Click to browse or drop MP4 file here (100% on-device • AAC-LC stereo)</p>
+          <div id="file-chip"></div>
+        </label>
+
+        <div class="method-status-card">
+          <div>
+            <div class="panel-headline">⚡ Quality + FPS · SL/SR Audio Method</div>
+            <div class="panel-sub">Preserves 60/120 FPS + fixes TikTok Audio Identification & Story posts</div>
+          </div>
+          <span class="method-badge-new">UPDATED NOV 14</span>
+        </div>
+
+        <div class="toggle-panel">
+          <div>
+            <div class="panel-headline">2K / 4K → 1080p Smart Downscale</div>
+            <div class="panel-sub">WebCodecs / WASM offline downscaler preserving exact 60 & 120 FPS</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="downscale-toggle">
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="progress-track" id="p-track">
+          <div class="progress-bar" id="p-bar"></div>
+        </div>
+
+        <div class="action-row">
+          <button class="btn-exec" id="patch-btn" disabled>PATCH VIDEO</button>
+          <button class="btn-cancel" id="cancel-btn">CANCEL</button>
+        </div>
+        <p id="status-msg"></p>
+        <a class="btn-download" id="download-btn">DOWNLOAD PATCHED CLIP</a>
+      </div>
+
+      <!-- Telegram Unlock Gate -->
+      <div class="paywall-panel" id="paywall-box">
+        <div class="paywall-badge">🔒</div>
+        <h3>Free Daily Access Used</h3>
+        <p>Join our official Telegram community to get permanent, unlimited 120 FPS patches for free.</p>
+        <a href="https://t.me/TON_LIEN_TELEGRAM" target="_blank" class="tg-btn" id="tg-link">JOIN TELEGRAM CHANNEL</a>
+        <div style="margin-top: 16px;">
+          <button id="unlock-btn" style="background:none; border:none; color:var(--solar-amber); font-family:var(--mono-font); font-size:12px; text-decoration:underline; cursor:pointer; font-weight:700;">I already joined, restore access</button>
+        </div>
+      </div>
+      
+      <div class="credits-row">
+        Engine Architecture & Metadata API Powered by <a href="https://compressbase.com/" target="_blank">CompressBase</a>
+      </div>
+    </div>
+
+    <!-- CARD 2: BEFORE VS AFTER COMPARISON SLIDER -->
+    <div class="app-card">
+      <div class="slider-header-text">
+        <h3>VISUAL FIDELITY BENCHMARK</h3>
+        <p>Drag the center slider to compare standard TikTok compression vs. CARLOS4QUALITY 120 FPS container injection.</p>
+      </div>
+
+      <div class="comparison-viewport" id="comparison-stage">
+        
+        <!-- Layer 1: Patched 120 FPS Clip -->
+        <div class="media-layer layer-after">
+          <video id="video-after" autoplay loop muted playsinline>
+            <source src="after.mp4" type="video/mp4">
+          </video>
+          <div class="hud-tag tag-after">
+            <span style="color:var(--electric-green); font-weight:900;">✓</span>
+            <div>
+              <div class="tag-title">CARLOS4QUALITY PATCHED</div>
+              <div class="tag-meta">1080P • 120.00 FPS • NATIVE BITRATE</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Layer 2: Compressed 30 FPS Clip -->
+        <div class="media-layer layer-before" id="layer-before">
+          <video id="video-before" autoplay loop muted playsinline>
+            <source src="before.mp4" type="video/mp4">
+          </video>
+          <div class="hud-tag tag-before">
+            <span style="color:var(--crimson-laser); font-weight:900;">✕</span>
+            <div>
+              <div class="tag-title">STANDARD TIKTOK UPLOAD</div>
+              <div class="tag-meta">540P • 30 FPS • CRUSHED MACROBLOCKS</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Divider Handle -->
+        <div class="slider-divider" id="slider-handle">
+          <div class="divider-line"></div>
+          <div class="divider-orb">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="8 6 2 12 8 18"></polyline>
+              <polyline points="16 6 22 12 16 18"></polyline>
+            </svg>
+          </div>
+          <div class="divider-line"></div>
+        </div>
+      </div>
+
+      <div class="slider-specs-footer">
+        <div class="spec-col">
+          <span class="spec-label">SERVER TRANSCODE</span>
+          <strong class="spec-val-danger">SKIPPED (0 KB LOSS)</strong>
+        </div>
+        <div class="spec-col">
+          <span class="spec-label">FRAME INTERVAL</span>
+          <strong class="spec-val-success">8.33 MS (120 FPS)</strong>
+        </div>
+        <div class="spec-col">
+          <span class="spec-label">AUDIO ID & STORIES</span>
+          <strong class="spec-val-accent">SL/SR STEREO FIXED</strong>
+        </div>
+      </div>
+    </div>
+
+    <!-- CARD 3: GITHUB DEVELOPER PROFILE -->
+    <div class="app-card dev-card">
+      <div class="dev-profile-left">
+        <div class="github-icon-box" id="gh-avatar-box">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/>
+          </svg>
+        </div>
+        <div>
+          <div class="dev-tag">LEAD DEVELOPER // CREATOR</div>
+          <div class="dev-name" id="gh-display-name">CARLOS (@CARLOSLEVRAI)</div>
+          <div class="dev-meta-row" id="gh-stats-row">
+            <span class="dev-stat-pill">PYTHON & WEB TOOLS</span>
+            <span class="dev-stat-pill">FFMPEG PIPELINES</span>
+          </div>
+        </div>
+      </div>
+
+      <a href="https://github.com/CARLOSLEVRAI" target="_blank" rel="noopener noreferrer" class="btn-github" id="gh-card-btn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/>
+        </svg>
+        <span>GITHUB PROFILE ↗</span>
+      </a>
+    </div>
+
+  </div>
+
+  <!-- GitHub Profile Auto-Sync -->
+  <script>
+    (function() {
+      const GITHUB_USERNAME = 'CARLOSLEVRAI';
+
+      const ghUrl = 'https://github.com/' + GITHUB_USERNAME;
+      document.getElementById('gh-top-link').href = ghUrl;
+      document.getElementById('gh-card-btn').href = ghUrl;
+      document.getElementById('gh-top-handle').textContent = '@' + GITHUB_USERNAME;
+      document.getElementById('gh-display-name').textContent = 'CARLOS (@' + GITHUB_USERNAME + ')';
+
+      fetch('https://api.github.com/users/' + encodeURIComponent(GITHUB_USERNAME))
+        .then(res => res.ok ? res.json() : null)
+        .then(data => {
+          if (!data) return;
+          if (data.avatar_url) {
+            document.getElementById('gh-avatar-box').innerHTML = `<img src="${data.avatar_url}" alt="${GITHUB_USERNAME}">`;
+          }
+          const nameLabel = data.name ? `${data.name} (@${data.login})` : `CARLOS (@${data.login})`;
+          document.getElementById('gh-display-name').textContent = nameLabel;
+          document.getElementById('gh-stats-row').innerHTML = `
+            <span class="dev-stat-pill">REPOS: ${data.public_repos}</span>
+            <span class="dev-stat-pill">FOLLOWERS: ${data.followers}</span>
+            <span class="dev-stat-pill">OPEN SOURCE</span>
+          `;
+        })
+        .catch(() => {});
+    })();
+  </script>
+
+  <!-- Updated CompressBase SL/SR + Downscaler Engine -->
+  <script type="module">
+    import { patchVideo } from 'https://compressbase.com/method-api/client.mjs';
+    import { downscaleVideo } from 'https://compressbase.com/method-api/downscale.mjs';
+
+    const dropZone = document.querySelector('#drop-zone');
+    const fileInput = document.querySelector('#video-input');
+    const fileChip = document.querySelector('#file-chip');
+    const downscaleToggle = document.querySelector('#downscale-toggle');
+    const patchBtn = document.querySelector('#patch-btn');
+    const cancelBtn = document.querySelector('#cancel-btn');
+    const downloadBtn = document.querySelector('#download-btn');
+    const statusMsg = document.querySelector('#status-msg');
+    const pTrack = document.querySelector('#p-track');
+    const pBar = document.querySelector('#p-bar');
+    const patcherUi = document.querySelector('#patcher-ui');
+    const paywallBox = document.querySelector('#paywall-box');
+    const tgLink = document.querySelector('#tg-link');
+    const unlockBtn = document.querySelector('#unlock-btn');
+
+    let selectedFile = null;
+    let outputUrl = null;
+    let abortController = null;
+
+    function verifyAccess() {
+      if (localStorage.getItem('carlos_tg_unlocked') !== 'true' && localStorage.getItem('carlos_free_used') === 'true') {
+        patcherUi.style.display = 'none';
+        paywallBox.style.display = 'block';
+      }
+    }
+    verifyAccess();
+
+    tgLink.onclick = () => localStorage.setItem('carlos_tg_unlocked', 'true');
+    unlockBtn.onclick = () => {
+      localStorage.setItem('carlos_tg_unlocked', 'true');
+      paywallBox.style.display = 'none';
+      patcherUi.style.display = 'block';
+    };
+
+    function setFile(file) {
+      if (!file) return;
+      selectedFile = file;
+      const sizeMB = (file.size / (1024 * 1024)).toFixed(1);
+      fileChip.textContent = `[OK] ${file.name} (${sizeMB} MB)`;
+      fileChip.style.display = 'inline-block';
+      patchBtn.disabled = false;
+      downloadBtn.style.display = 'none';
+      statusMsg.textContent = '';
+    }
+
+    fileInput.onchange = (e) => {
+      if (e.target.files && e.target.files.length) {
+        setFile(e.target.files[0]);
+      }
+    };
+
+    dropZone.ondragover = (e) => {
+      e.preventDefault();
+      dropZone.style.borderColor = 'var(--crimson-laser)';
+      dropZone.style.background = 'rgba(28, 29, 44, 0.9)';
+    };
+
+    dropZone.ondragleave = () => {
+      dropZone.style.borderColor = 'rgba(255, 46, 99, 0.35)';
+      dropZone.style.background = 'rgba(18, 19, 28, 0.55)';
+    };
+
+    dropZone.ondrop = (e) => {
+      e.preventDefault();
+      dropZone.style.borderColor = 'rgba(255, 46, 99, 0.35)';
+      dropZone.style.background = 'rgba(18, 19, 28, 0.55)';
+      if (e.dataTransfer.files && e.dataTransfer.files.length) {
+        setFile(e.dataTransfer.files[0]);
+      }
+    };
+
+    cancelBtn.onclick = () => {
+      if (abortController) abortController.abort();
+    };
+
+    patchBtn.onclick = async () => {
+      if (!selectedFile) return;
+      patchBtn.disabled = true;
+      downloadBtn.style.display = 'none';
+      statusMsg.textContent = 'Injecting SL/SR audio tail & 120 FPS container atoms...';
+      abortController = new AbortController();
+
+      try {
+        let fileToPatch = selectedFile;
+        if (downscaleToggle.checked) {
+          pTrack.style.display = 'block';
+          cancelBtn.style.display = 'inline-block';
+          pBar.style.width = '0%';
+          fileToPatch = await downscaleVideo(selectedFile, {
+            signal: abortController.signal,
+            onStatus: msg => { statusMsg.textContent = msg; },
+            onProgress: f => { pBar.style.width = Math.round(f * 95) + '%'; }
+          });
+          abortController.signal.throwIfAborted();
+        }
+
+        const out = await patchVideo(fileToPatch, {
+          postingDevice: 'sl-sr',
+          onStatus: msg => { statusMsg.textContent = msg; }
+        });
+
+        if (outputUrl) URL.revokeObjectURL(outputUrl);
+        outputUrl = URL.createObjectURL(out);
+        downloadBtn.href = outputUrl;
+        
+        const lastDot = selectedFile.name.lastIndexOf('.');
+        const cleanName = lastDot !== -1 ? selectedFile.name.slice(0, lastDot) : selectedFile.name;
+        downloadBtn.download = cleanName + '_carlos_120fps.mp4';
+        
+        pBar.style.width = '100%';
+        downloadBtn.style.display = 'block';
+        statusMsg.textContent = '>> SL/SR Patch complete. Ready for TikTok & Story upload.';
+
+        if (localStorage.getItem('carlos_tg_unlocked') !== 'true') {
+          localStorage.setItem('carlos_free_used', 'true');
+        }
+      } catch (err) {
+        if (err.name === 'AbortError') {
+          statusMsg.textContent = 'Processing cancelled.';
+        } else if (err.name === 'NotReadableError' || (err.message && err.message.includes('permission problems'))) {
+          statusMsg.innerHTML = '<span style="color:#ff2e63;">⚠️ File locked by Premiere/OBS. Wait a few seconds or re-select.</span>';
+        } else if (err.message && err.message.toLowerCase().includes('above 1080p')) {
+          downscaleToggle.checked = true;
+          statusMsg.textContent = '⚠️ 2K/4K detected: auto-downscale enabled. Click PATCH VIDEO again.';
+        } else {
+          statusMsg.textContent = 'Error: ' + (err.message || 'Processing failed.');
+        }
+      } finally {
+        patchBtn.disabled = false;
+        cancelBtn.style.display = 'none';
+        setTimeout(() => { pTrack.style.display = 'none'; }, 1500);
+      }
+    };
+  </script>
+
+  <!-- Slider Synchronizer Logic -->
+  <script>
+    (function() {
+      const stage = document.getElementById('comparison-stage');
+      const layerBefore = document.getElementById('layer-before');
+      const handle = document.getElementById('slider-handle');
+      const vBefore = document.getElementById('video-before');
+      const vAfter = document.getElementById('video-after');
+
+      let isDragging = false;
+
+      function syncPlayback() {
+        if (Math.abs(vBefore.currentTime - vAfter.currentTime) > 0.08) {
+          vBefore.currentTime = vAfter.currentTime;
+        }
+      }
+      vAfter.addEventListener('timeupdate', syncPlayback);
+      vBefore.addEventListener('timeupdate', syncPlayback);
+
+      function updateSplit(clientX) {
+        const rect = stage.getBoundingClientRect();
+        let pos = (clientX - rect.left) / rect.width;
+        if (pos < 0.03) pos = 0.03;
+        if (pos > 0.97) pos = 0.97;
+
+        const pct = (pos * 100).toFixed(2) + '%';
+        layerBefore.style.width = pct;
+        handle.style.left = pct;
+
+        vBefore.style.width = rect.width + 'px';
+        vBefore.style.maxWidth = 'none';
+      }
+
+      function initDimensions() {
+        const rect = stage.getBoundingClientRect();
+        vBefore.style.width = rect.width + 'px';
+        vBefore.style.maxWidth = 'none';
+      }
+      window.addEventListener('resize', initDimensions);
+      window.addEventListener('load', initDimensions);
+      setTimeout(initDimensions, 250);
+
+      stage.addEventListener('mousedown', (e) => {
+        isDragging = true;
+        updateSplit(e.clientX);
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!isDragging) return;
+        updateSplit(e.clientX);
+      });
+
+      window.addEventListener('mouseup', () => { isDragging = false; });
+
+      stage.addEventListener('touchstart', (e) => {
+        isDragging = true;
+        if (e.touches.length > 0) updateSplit(e.touches[0].clientX);
+      }, { passive: true });
+
+      window.addEventListener('touchmove', (e) => {
+        if (!isDragging || e.touches.length === 0) return;
+        updateSplit(e.touches[0].clientX);
+      }, { passive: true });
+
+      window.addEventListener('touchend', () => { isDragging = false; });
+    })();
+  </script>
+</body>
+</html>
